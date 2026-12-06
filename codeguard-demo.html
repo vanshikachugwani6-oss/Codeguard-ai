@@ -1,0 +1,386 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CodeGuard – AI Code Assessment (Live Demo)</title>
+<style>
+  :root{
+    --bg:#0a1020; --panel:#111a2c; --card:#152036; --code:#080d18; --line:#2a3752;
+    --text:#e8eefb; --mute:#94a3bd; --cyan:#3cc4e6; --amber:#f5b942; --green:#34c58a; --red:#f2607a;
+    color-scheme: dark;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);font-family:"Segoe UI",system-ui,sans-serif;line-height:1.5;padding:20px}
+  .shell{max-width:1100px;margin:0 auto;background:var(--panel);border:1px solid var(--line);border-radius:22px;padding:28px}
+  header{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap}
+  .brand{color:var(--cyan);font-weight:700;font-size:15px;letter-spacing:.04em}
+  h1{margin:6px 0 4px;font-size:30px}
+  .sub{color:var(--mute);margin:0}
+  .badge{background:#1c3a46;color:var(--cyan);padding:10px 18px;border-radius:12px;font-weight:700;font-size:14px}
+  nav{display:flex;gap:8px;margin:22px 0;flex-wrap:wrap;align-items:center}
+  nav button.tab{background:var(--card);border:1px solid var(--line);color:var(--mute);padding:9px 16px;border-radius:10px;cursor:pointer;font:inherit}
+  nav button.tab[aria-selected="true"]{color:var(--text);border-color:var(--cyan);background:#16314a}
+  nav .spacer{flex:1}
+  .btn{background:#15729a;color:#fff;border:0;padding:12px 22px;border-radius:12px;font:inherit;font-weight:700;cursor:pointer}
+  .btn:hover{background:#1a86b5}
+  .btn.ghost{background:var(--card);border:1px solid var(--line);color:var(--text);font-weight:600;padding:9px 16px}
+  .btn:focus-visible,.tab:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
+  .box{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:22px}
+  label{display:block;font-weight:700;margin-bottom:8px}
+  select,.file{background:#1e2b45;border:1px solid var(--line);color:var(--text);border-radius:10px;padding:10px 12px;font:inherit}
+  .row{display:grid;grid-template-columns:240px 1fr;gap:20px;margin-bottom:18px}
+  .editor{display:flex;background:var(--code);border:1px solid var(--line);border-radius:12px;overflow:hidden;min-height:230px}
+  .gutter{padding:14px 10px;color:#5b6e8f;text-align:right;font:14px/1.75 Consolas,Menlo,monospace;user-select:none;background:#0a1020}
+  textarea{flex:1;background:transparent;border:0;color:var(--text);font:14px/1.75 Consolas,Menlo,monospace;padding:14px;resize:vertical;min-height:230px;white-space:pre;overflow:auto}
+  .actions{display:flex;gap:16px;align-items:center;margin-top:18px;flex-wrap:wrap}
+  .note{color:var(--mute);font-size:14px}
+  .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-bottom:24px}
+  .stat .k{color:var(--mute);font-size:13px;font-weight:700}
+  .stat .v{font-size:38px;font-weight:700;margin-top:6px}
+  .two{display:grid;grid-template-columns:1.1fr .9fr;gap:24px}
+  h2{font-size:20px;margin:0 0 12px}
+  .src{background:var(--code);border:1px solid var(--line);border-radius:12px;padding:12px 0;font:14px/1.9 Consolas,Menlo,monospace;overflow:auto}
+  .ln{display:flex;padding:0 16px}
+  .ln .n{width:32px;color:#5b6e8f;flex:none}
+  .ln pre{margin:0;font:inherit;white-space:pre}
+  .ln.hl{background:rgba(245,185,66,.07)}
+  .tag{margin-left:14px;font-size:12px;font-weight:700}
+  .sev-high{color:var(--red)} .sev-medium{color:var(--amber)} .sev-low{color:var(--cyan)}
+  .finding{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 16px;margin-bottom:12px;cursor:pointer;width:100%;text-align:left;color:inherit;font:inherit;display:block}
+  .finding:hover,.finding[aria-current="true"]{border-color:var(--cyan)}
+  .finding .s{font-size:12px;font-weight:700}
+  .finding .t{font-weight:700;font-size:16px}
+  .finding .d{color:var(--mute);font-size:13px}
+  .explain h3{color:var(--amber);margin:0 0 14px;font-size:21px}
+  .explain h4{margin:0 0 4px}
+  .explain p{color:var(--mute);margin:0 0 12px}
+  .explain .fix{color:var(--green)}
+  .codeout{background:var(--code);border:1px solid var(--line);border-radius:12px;padding:16px 0;font:14px/1.9 Consolas,Menlo,monospace;overflow:auto}
+  .codeout .ln.chg{background:rgba(52,197,138,.1)}
+  .pager{display:flex;gap:10px;align-items:center;margin-bottom:16px;color:var(--mute);font-size:14px}
+  .empty{color:var(--mute);padding:30px;text-align:center}
+  .foot{color:var(--mute);font-size:13px;margin-top:22px}
+  [hidden]{display:none!important}
+  @media (max-width:760px){.row,.two,.stats{grid-template-columns:1fr} h1{font-size:24px}}
+  @media (prefers-reduced-motion:no-preference){.btn{transition:background .15s}}
+</style>
+</head>
+<body>
+<div class="shell">
+  <header>
+    <div>
+      <div class="brand">CODEGUARD / AI CODE ASSESSMENT</div>
+      <h1 id="title">Source code submission</h1>
+      <p class="sub" id="subtitle">Paste code or upload a source file, then start static analysis.</p>
+    </div>
+    <div class="badge" id="badge">DEMO • 01</div>
+  </header>
+
+  <nav role="tablist" aria-label="Demo screens">
+    <button class="tab" role="tab" data-step="1" aria-selected="true">1. Submit code</button>
+    <button class="tab" role="tab" data-step="2" aria-selected="false">2. Analysis results</button>
+    <button class="tab" role="tab" data-step="3" aria-selected="false">3. Explanation &amp; fix</button>
+    <span class="spacer"></span>
+    <button class="btn ghost" id="autoplay">▶ Play full demo</button>
+  </nav>
+
+  <!-- Screen 1 -->
+  <section id="s1">
+    <div class="box">
+      <div class="row">
+        <div>
+          <label for="lang">Programming language</label>
+          <select id="lang"><option>Python</option></select>
+        </div>
+        <div>
+          <label for="file">Upload source code</label>
+          <input class="file" type="file" id="file" accept=".py,.txt">
+        </div>
+      </div>
+      <label for="code">Or paste your code here</label>
+      <div class="editor">
+        <div class="gutter" id="gutter" aria-hidden="true"></div>
+        <textarea id="code" spellcheck="false" aria-label="Python source code"></textarea>
+      </div>
+      <div class="actions">
+        <button class="btn" id="analyse">Analyse code</button>
+        <button class="btn ghost" id="sample2">Load risky sample</button>
+        <span class="note">Code is analysed statically in your browser; submitted code is not executed.</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- Screen 2 -->
+  <section id="s2" hidden>
+    <div class="stats">
+      <div class="box stat"><div class="k">CODE QUALITY SCORE</div><div class="v" id="score">–</div></div>
+      <div class="box stat"><div class="k">ISSUES DETECTED</div><div class="v" id="count" style="color:var(--cyan)">–</div></div>
+      <div class="box stat"><div class="k">HIGH SEVERITY</div><div class="v" id="high">–</div></div>
+    </div>
+    <div class="two">
+      <div><h2>Highlighted source</h2><div class="src" id="hlsrc"></div></div>
+      <div><h2>Findings</h2><div id="findings"></div></div>
+    </div>
+  </section>
+
+  <!-- Screen 3 -->
+  <section id="s3" hidden>
+    <div id="s3empty" class="empty" hidden>No issues found – nothing to fix. Great job!</div>
+    <div id="s3body">
+      <div class="pager">
+        <button class="btn ghost" id="prev">‹ Previous</button>
+        <span id="pos"></span>
+        <button class="btn ghost" id="next">Next ›</button>
+      </div>
+      <div class="box explain" id="explain"></div>
+      <h2 style="margin-top:26px">Suggested corrected code</h2>
+      <div class="codeout" id="fixed"></div>
+    </div>
+  </section>
+
+  <p class="foot">Prototype • Rule-based static checks run live in the browser; AI explanations are templated for this demo and can be swapped for an LLM API call.</p>
+</div>
+
+<script>
+const SAMPLE1 = `def divide(a, b):
+    try:
+        return a / b
+    except:
+        print('error')
+
+print(divide(10, 0))`;
+
+const SAMPLE2 = `import os
+password = "admin123"
+
+def get_user(db, name, history=[]):
+    query = "SELECT * FROM users WHERE name = '" + name + "'"
+    db.execute(query)
+    result = eval(input("expr: "))
+    if result == None:
+        print("nothing")
+    return result`;
+
+const $ = id => document.getElementById(id);
+const esc = s => s.replace(/[&<>]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+
+/* ---------- Static analysis rules ---------- */
+const RULES = [
+  {id:'bare-except', sev:'medium', title:'Bare except clause',
+   test:l=>/^\s*except\s*:/.test(l),
+   short:'Can hide unexpected errors.',
+   means:'This catches almost every exception, including KeyboardInterrupt, and can hide unexpected problems.',
+   advice:'Catch a specific exception, such as {EXC}.'},
+  {id:'eval', sev:'high', title:'Use of eval/exec',
+   test:l=>/\b(eval|exec)\s*\(/.test(l),
+   short:'Arbitrary code execution risk.',
+   means:'eval() and exec() run any text as code. If the text comes from a user, an attacker can run their own commands on your machine.',
+   advice:'Use ast.literal_eval() for data, or parse the input explicitly.',
+   fix:l=>l.replace(/\beval\s*\(/,'ast.literal_eval(').replace(/\bexec\s*\(/,'# removed unsafe exec(')},
+  {id:'secret', sev:'high', title:'Hard-coded secret',
+   test:l=>/(password|passwd|secret|api_?key|token)\s*=\s*['"][^'"]+['"]/i.test(l),
+   short:'Credentials stored in source code.',
+   means:'Anyone who can read the code (or its Git history) can read this credential.',
+   advice:'Load it from an environment variable or a secrets manager.',
+   fix:l=>l.replace(/=\s*['"][^'"]+['"]/, m=>`= os.environ.get("${(l.match(/(\w+)\s*=/)||[,'SECRET'])[1].toUpperCase()}")`)},
+  {id:'sqli', sev:'high', title:'SQL built with string concatenation',
+   test:l=>/(select|insert|update|delete)\b.*(['"]\s*\+|\+\s*['"]|%s.*%|\{.*\})/i.test(l) && /['"]/.test(l),
+   short:'Possible SQL injection.',
+   means:'User input is joined directly into the SQL text, so an attacker can change the meaning of the query.',
+   advice:'Use a parameterised query: db.execute(sql, (value,)).',
+   fix:l=>l.replace(/=.*$/, '= "SELECT * FROM users WHERE name = ?"  # pass (name,) to execute()')},
+  {id:'shell', sev:'high', title:'subprocess with shell=True',
+   test:l=>/shell\s*=\s*True/.test(l),
+   short:'Command injection risk.',
+   means:'The command string is passed to the shell, so special characters in input can run extra commands.',
+   advice:'Pass a list of arguments and drop shell=True.',
+   fix:l=>l.replace(/,\s*shell\s*=\s*True/,'')},
+  {id:'mutable-default', sev:'medium', title:'Mutable default argument',
+   test:l=>/def\s+\w+\(.*=\s*(\[\]|\{\})/.test(l),
+   short:'Default value is shared between calls.',
+   means:'A list or dict default is created once and reused, so data leaks between calls.',
+   advice:'Default to None and create the list inside the function.',
+   fix:l=>l.replace(/=\s*(\[\]|\{\})/,'=None')},
+  {id:'none-eq', sev:'low', title:'Comparison to None with ==',
+   test:l=>/[=!]=\s*None/.test(l),
+   short:'Use "is None" instead.',
+   means:'None is a singleton; identity checks are faster and cannot be overridden by __eq__.',
+   advice:'Write "is None" / "is not None".',
+   fix:l=>l.replace(/!=\s*None/,'is not None').replace(/==\s*None/,'is None')},
+  {id:'star-import', sev:'low', title:'Wildcard import',
+   test:l=>/^\s*from\s+\S+\s+import\s+\*/.test(l),
+   short:'Pollutes the namespace.',
+   means:'Importing everything makes it unclear where names come from and can shadow your own.',
+   advice:'Import only the names you need.'},
+  {id:'print', sev:'low', title:'Debug print statement',
+   test:l=>/^\s*print\s*\(/.test(l),
+   short:'May clutter output.',
+   means:'print() output is unstructured and cannot be filtered by level in production.',
+   advice:'Use a logger or remove it.'}
+];
+
+function guessException(lines, idx){
+  // look upward for the matching "try:" body
+  for(let i=idx-1;i>=0;i--){
+    const t=lines[i];
+    if(/^\s*try\s*:/.test(t)) break;
+    if(/\/(?!\/)/.test(t)) return 'ZeroDivisionError';
+    if(/\bint\s*\(|\bfloat\s*\(/.test(t)) return 'ValueError';
+    if(/\bopen\s*\(/.test(t)) return 'FileNotFoundError';
+    if(/\[[^\]]+\]/.test(t)) return 'KeyError';
+  }
+  return 'Exception';
+}
+
+function analyse(code){
+  const lines = code.split('\n');
+  const findings = [];
+  lines.forEach((line,i)=>{
+    if(/^\s*#/.test(line)) return;
+    RULES.forEach(r=>{
+      if(r.test(line)){
+        const f = {rule:r, line:i+1, text:line};
+        if(r.id==='bare-except') f.exc = guessException(lines,i);
+        findings.push(f);
+      }
+    });
+  });
+  const w = {high:25, medium:15, low:6};
+  const score = Math.max(0, 100 - findings.reduce((a,f)=>a+w[f.rule.sev],0));
+  return {lines, findings, score};
+}
+
+function applyFixes(res){
+  const out = res.lines.slice();
+  const needsOs = res.findings.some(f=>f.rule.id==='secret');
+  const needsAst = res.findings.some(f=>f.rule.id==='eval');
+  const changed = new Set();
+  res.findings.forEach(f=>{
+    const i=f.line-1;
+    if(f.rule.id==='bare-except'){
+      out[i]=out[i].replace(/except\s*:/,`except ${f.exc}:`);
+      changed.add(i);
+      // replace the print in the handler body
+      const next=out[i+1]||'';
+      if(/^\s*print\s*\(/.test(next)){
+        const ind=next.match(/^\s*/)[0];
+        out[i+1]= f.exc==='ZeroDivisionError' ? `${ind}return 'Cannot divide by zero'`
+                 : `${ind}logging.exception("Operation failed")`;
+        changed.add(i+1);
+      }
+    } else if(f.rule.fix && !changed.has(i)){
+      out[i]=f.rule.fix(out[i]); changed.add(i);
+    }
+  });
+  const header=[];
+  if(needsOs) header.push('import os');
+  if(needsAst) header.push('import ast');
+  if(out.some(l=>/logging\./.test(l))) header.push('import logging');
+  const existing=new Set(out);
+  const add=header.filter(h=>!existing.has(h));
+  // If it's the simple divide() demo, show just the function (as in the design)
+  return {lines:[...add,...out], changed:new Set([...changed].map(i=>i+add.length)), offset:add.length};
+}
+
+/* ---------- Rendering ---------- */
+let state = {res:null, idx:0};
+
+function updateGutter(){
+  const n=$('code').value.split('\n').length;
+  $('gutter').innerHTML=Array.from({length:n},(_,i)=>i+1).join('<br>');
+}
+
+function renderResults(){
+  const {res}=state;
+  $('score').textContent=`${res.score} / 100`;
+  $('score').style.color = res.score>=85?'var(--green)':res.score>=60?'var(--amber)':'var(--red)';
+  $('count').textContent=res.findings.length;
+  const hi=res.findings.filter(f=>f.rule.sev==='high').length;
+  $('high').textContent=hi; $('high').style.color=hi?'var(--red)':'var(--green)';
+
+  const byLine={};
+  res.findings.forEach(f=>(byLine[f.line]=byLine[f.line]||[]).push(f));
+  $('hlsrc').innerHTML=res.lines.map((l,i)=>{
+    const fs=byLine[i+1]||[];
+    const tags=fs.map(f=>`<span class="tag sev-${f.rule.sev}">⚠ ${f.rule.sev.toUpperCase()}</span>`).join('');
+    return `<div class="ln ${fs.length?'hl':''}"><span class="n">${i+1}</span><pre>${esc(l)||' '}${tags}</pre></div>`;
+  }).join('');
+
+  $('findings').innerHTML = res.findings.length ? res.findings.map((f,i)=>`
+    <button class="finding" data-i="${i}">
+      <div class="s sev-${f.rule.sev}">${f.rule.sev.toUpperCase()}</div>
+      <div class="t">${f.rule.title}</div>
+      <div class="d">Line ${f.line} · ${f.rule.short}</div>
+    </button>`).join('') : '<div class="empty">No issues detected.</div>';
+  document.querySelectorAll('.finding').forEach(b=>b.onclick=()=>{state.idx=+b.dataset.i;go(3);});
+}
+
+function renderExplain(){
+  const {res,idx}=state;
+  const none=!res.findings.length;
+  $('s3empty').hidden=!none; $('s3body').hidden=none;
+  if(none) return;
+  const f=res.findings[idx];
+  $('pos').textContent=`Finding ${idx+1} of ${res.findings.length}`;
+  const advice=f.rule.advice.replace('{EXC}',f.exc||'Exception');
+  $('explain').innerHTML=`
+    <h3>Finding: ${f.rule.title}</h3>
+    <h4>What it means</h4><p>${f.rule.means}</p>
+    <h4>Where</h4><p>Line ${f.line}: <code>${esc(f.text.trim())}</code></p>
+    <p class="fix">Suggested improvement: ${advice}</p>`;
+  const fx=applyFixes(res);
+  $('fixed').innerHTML=fx.lines.map((l,i)=>`<div class="ln ${fx.changed.has(i)?'chg':''}"><span class="n">${i+1}</span><pre>${esc(l)||' '}</pre></div>`).join('');
+}
+
+const TITLES={
+  1:['Source code submission','Paste code or upload a source file, then start static analysis.'],
+  2:['Analysis results','Output from the built-in Python static checks.'],
+  3:['Issue explanation & improvement','Beginner-friendly guidance with a safer code suggestion.']
+};
+function go(n){
+  [1,2,3].forEach(i=>$('s'+i).hidden=(i!==n));
+  document.querySelectorAll('.tab').forEach(t=>t.setAttribute('aria-selected',String(+t.dataset.step===n)));
+  $('title').textContent=TITLES[n][0]; $('subtitle').textContent=TITLES[n][1];
+  $('badge').textContent=`DEMO • 0${n}`;
+  if(n>1 && !state.res) run();
+  if(n===2) renderResults();
+  if(n===3) renderExplain();
+}
+function run(){
+  if(!$('code').value.trim()){ $('code').value=SAMPLE1; updateGutter(); }
+  state.res=analyse($('code').value); state.idx=0;
+}
+
+/* ---------- Events ---------- */
+$('code').addEventListener('input',()=>{updateGutter();state.res=null;});
+$('analyse').onclick=()=>{run();go(2);};
+$('sample2').onclick=()=>{$('code').value=SAMPLE2;updateGutter();state.res=null;};
+$('file').onchange=e=>{
+  const f=e.target.files[0]; if(!f) return;
+  const r=new FileReader();
+  r.onload=()=>{$('code').value=r.result;updateGutter();state.res=null;};
+  r.readAsText(f);
+};
+document.querySelectorAll('.tab').forEach(t=>t.onclick=()=>go(+t.dataset.step));
+$('prev').onclick=()=>{state.idx=(state.idx-1+state.res.findings.length)%state.res.findings.length;renderExplain();};
+$('next').onclick=()=>{state.idx=(state.idx+1)%state.res.findings.length;renderExplain();};
+
+/* Auto-play: types the sample, analyses, then walks through all 3 screens */
+let playing=false;
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+$('autoplay').onclick=async()=>{
+  if(playing) return; playing=true;
+  const btn=$('autoplay'); btn.textContent='Playing…';
+  go(1); $('code').value=''; updateGutter(); state.res=null;
+  for(const ch of SAMPLE1){ $('code').value+=ch; if(ch==='\n'||Math.random()<.3){updateGutter();} await wait(18); }
+  updateGutter(); await wait(900);
+  run(); go(2); await wait(3500);
+  state.idx=0; go(3); await wait(3500);
+  btn.textContent='▶ Play full demo'; playing=false;
+};
+
+$('code').value=SAMPLE1; updateGutter();
+</script>
+</body>
+</html>
